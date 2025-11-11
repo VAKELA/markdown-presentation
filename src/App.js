@@ -7,6 +7,7 @@ function App() {
   const [markdownContent, setMarkdownContent] = useState('')
   const [slides, setSlides] = useState([])
   const [currentSlide, setCurrentSlide] = useState(0)
+  const [currentSubSlide, setCurrentSubSlide] = useState(0)
   const [isLoading, setIsLoading] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
@@ -30,53 +31,74 @@ function App() {
   }
 
   const parseMarkdownToSlides = (content, separator = '##') => {
-    // Split content by selected header type
     const lines = content.split('\n')
-    const slideContent = []
-    let currentSlideContent = []
-    let slideTitle = ''
+    const slides = []
+    let currentSlide = null
+    let currentSubSlideContent = []
 
-    // Create regex pattern based on separator type
-    const headerPattern = new RegExp(`^${separator} `)
-    const titlePattern = new RegExp(`^${separator} (.+)`)
+    // Create regex patterns for main headers and subheaders
+    const mainHeaderPattern = new RegExp(`^${separator} `)
+    const mainTitlePattern = new RegExp(`^${separator} (.+)`)
+    const subHeaderPattern = new RegExp(`^${separator}# `)
+    const subTitlePattern = new RegExp(`^${separator}# (.+)`)
 
     lines.forEach((line, index) => {
-      if (headerPattern.test(line)) {
-        // New slide for selected header type
-        if (currentSlideContent.length > 0) {
-          slideContent.push({
-            title: slideTitle || 'Diapositiva',
-            content: currentSlideContent.join('\n')
-          })
-          currentSlideContent = []
+      if (mainHeaderPattern.test(line)) {
+        // Save previous slide if exists
+        if (currentSlide) {
+          // Add remaining content as last subslide if any
+          if (currentSubSlideContent.length > 0) {
+            currentSlide.subSlides.push(currentSubSlideContent.join('\n'))
+          }
+          slides.push(currentSlide)
         }
-        // Extract title from header
-        const match = line.match(titlePattern)
-        slideTitle = match ? match[1].trim() : 'Sin título'
-        currentSlideContent.push(line)
-      } else {
-        currentSlideContent.push(line)
+
+        // Start new main slide
+        const match = line.match(mainTitlePattern)
+        currentSlide = {
+          title: match ? match[1].trim() : 'Sin título',
+          subSlides: []
+        }
+        currentSubSlideContent = [line] // Include the header in the first subslide
+      } else if (subHeaderPattern.test(line) && currentSlide) {
+        // Save current subslide and start new one
+        if (currentSubSlideContent.length > 0) {
+          currentSlide.subSlides.push(currentSubSlideContent.join('\n'))
+          currentSubSlideContent = []
+        }
+        currentSubSlideContent.push(line)
+      } else if (currentSlide) {
+        // Add content to current subslide
+        currentSubSlideContent.push(line)
       }
     })
 
     // Add the last slide
-    if (currentSlideContent.length > 0) {
-      slideContent.push({
-        title: slideTitle || 'Diapositiva',
-        content: currentSlideContent.join('\n')
-      })
+    if (currentSlide) {
+      if (currentSubSlideContent.length > 0) {
+        currentSlide.subSlides.push(currentSubSlideContent.join('\n'))
+      }
+      slides.push(currentSlide)
     }
 
     // If no slides were created, create one with all content
-    if (slideContent.length === 0) {
-      slideContent.push({
+    if (slides.length === 0) {
+      slides.push({
         title: 'Presentación',
-        content: content
+        subSlides: [content]
       })
     }
 
-    setSlides(slideContent)
+    // Ensure each slide has at least one subslide
+    slides.forEach(slide => {
+      if (slide.subSlides.length === 0) {
+        slide.subSlides = [slide.title]
+      }
+    })
+
+    setSlides(slides)
     setCurrentSlide(0)
+    setCurrentSubSlide(0)
   }
 
   const renderSlide = (slideContent) => {
@@ -85,15 +107,45 @@ function App() {
 
   const nextSlide = useCallback(() => {
     if (currentSlide < slides.length - 1) {
+      // Next main slide (horizontal navigation)
       setCurrentSlide(currentSlide + 1)
+      setCurrentSubSlide(0)
     }
   }, [currentSlide, slides.length])
 
   const prevSlide = useCallback(() => {
     if (currentSlide > 0) {
+      // Previous main slide (horizontal navigation)
       setCurrentSlide(currentSlide - 1)
+      setCurrentSubSlide(0)
     }
   }, [currentSlide])
+
+  const nextVertical = useCallback(() => {
+    if (slides.length > 0 && currentSubSlide < slides[currentSlide].subSlides.length - 1) {
+      setCurrentSubSlide(currentSubSlide + 1)
+    }
+  }, [currentSlide, currentSubSlide, slides])
+
+  const prevVertical = useCallback(() => {
+    if (currentSubSlide > 0) {
+      setCurrentSubSlide(currentSubSlide - 1)
+    }
+  }, [currentSubSlide])
+
+  // Calculate total subslides across all slides
+  const getTotalSubSlides = useCallback(() => {
+    return slides.reduce((total, slide) => total + slide.subSlides.length, 0)
+  }, [slides])
+
+  // Calculate current subslide index globally
+  const getCurrentGlobalSubSlideIndex = useCallback(() => {
+    let globalIndex = 0
+    for (let i = 0; i < currentSlide; i++) {
+      globalIndex += slides[i].subSlides.length
+    }
+    return globalIndex + currentSubSlide
+  }, [slides, currentSlide, currentSubSlide])
 
 
   const toggleFullscreen = useCallback(() => {
@@ -139,6 +191,14 @@ function App() {
           e.preventDefault()
           nextSlide()
           break
+        case 'ArrowUp':
+          e.preventDefault()
+          prevVertical()
+          break
+        case 'ArrowDown':
+          e.preventDefault()
+          nextVertical()
+          break
         default:
           break
       }
@@ -156,6 +216,14 @@ function App() {
         e.preventDefault()
         nextSlide()
         break
+      case 'ArrowUp':
+        e.preventDefault()
+        prevVertical()
+        break
+      case 'ArrowDown':
+        e.preventDefault()
+        nextVertical()
+        break
       case 'Escape':
         e.preventDefault()
         toggleFullscreen()
@@ -163,7 +231,7 @@ function App() {
       default:
         break
     }
-  }, [isFullscreen, prevSlide, nextSlide, toggleFullscreen])
+  }, [isFullscreen, prevSlide, nextSlide, prevVertical, nextVertical, toggleFullscreen])
 
   // Listen for fullscreen changes and mouse events
   useEffect(() => {
@@ -206,19 +274,48 @@ function App() {
     }
   }, [isFullscreen, handleKeyDown])
 
+  // Reset subslide when slides change
+  useEffect(() => {
+    setCurrentSubSlide(0)
+  }, [slides])
+
   return (
     <div className={`app ${isFullscreen ? 'fullscreen' : ''} ${isDarkMode ? 'dark-mode' : 'light-mode'}`} ref={appRef}>
-      {/* Theme toggle button - visible only when not in fullscreen */}
+      {/* Fixed buttons - visible only when not in fullscreen */}
       {!isFullscreen && (
-        <motion.button
-          className="theme-toggle-fixed"
-          onClick={toggleDarkMode}
-          title={`Cambiar a modo ${isDarkMode ? 'claro' : 'oscuro'}`}
-          whileHover={{ scale: 1.1, rotate: 15 }}
-          whileTap={{ scale: 0.95 }}
-        >
-          {isDarkMode ? '☀️' : '🌙'}
-        </motion.button>
+        <>
+          <motion.button
+            className="theme-toggle-fixed"
+            onClick={toggleDarkMode}
+            title={`Cambiar a modo ${isDarkMode ? 'claro' : 'oscuro'}`}
+            whileHover={{ scale: 1.1, rotate: 15 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            {isDarkMode ? '☀️' : '🌙'}
+          </motion.button>
+
+          {/* Upload new file button - only show when there's content loaded */}
+          {markdownContent && (
+            <motion.button
+              className="upload-new-fixed"
+              onClick={() => {
+                setMarkdownContent('')
+                setSlides([])
+                setCurrentSlide(0)
+                setCurrentSubSlide(0)
+                setIsDarkMode(false)
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = ''
+                }
+              }}
+              title="Cargar nuevo archivo"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              🔄
+            </motion.button>
+          )}
+        </>
       )}
 
       {!isFullscreen && (
@@ -272,15 +369,31 @@ function App() {
                 animate={{ scale: 1 }}
                 transition={{ delay: 0.2, duration: 0.3 }}
               >
-                <motion.span
-                  className="slide-counter"
-                  key={currentSlide}
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  {currentSlide + 1} / {slides.length}
-                </motion.span>
+                <div className="fullscreen-navigation-help">
+                  <small>⬅️➡️ Slides • ⬆️⬇️ Subslides</small>
+                </div>
+                <div className="navigation-indicators">
+                  <motion.span
+                    className="slide-counter"
+                    key={`${currentSlide}-${currentSubSlide}`}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    Slide {currentSlide + 1}/{slides.length}
+                  </motion.span>
+                  {slides[currentSlide]?.subSlides.length > 1 && (
+                    <motion.span
+                      className="subslide-counter"
+                      key={`sub-${currentSlide}-${currentSubSlide}`}
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.2, delay: 0.1 }}
+                    >
+                      Sub {currentSubSlide + 1}/{slides[currentSlide].subSlides.length}
+                    </motion.span>
+                  )}
+                </div>
 
                 <motion.button
                   onClick={toggleDarkMode}
@@ -295,7 +408,8 @@ function App() {
                 <motion.button
                   onClick={prevSlide}
                   disabled={currentSlide === 0}
-                  className="control-button compact"
+                  className="control-button compact horizontal-nav"
+                  title="Slide anterior (←)"
                   whileHover={{ scale: 1.1, x: -5 }}
                   whileTap={{ scale: 0.95 }}
                 >
@@ -305,7 +419,8 @@ function App() {
                 <motion.button
                   onClick={nextSlide}
                   disabled={currentSlide === slides.length - 1}
-                  className="control-button compact"
+                  className="control-button compact horizontal-nav"
+                  title="Siguiente slide (→)"
                   whileHover={{ scale: 1.1, x: 5 }}
                   whileTap={{ scale: 0.95 }}
                 >
@@ -321,33 +436,96 @@ function App() {
                 >
                   🗗
                 </motion.button>
+
+                {slides[currentSlide]?.subSlides.length > 1 && (
+                  <>
+                    <motion.button
+                      onClick={prevVertical}
+                      disabled={currentSubSlide === 0}
+                      className="control-button compact vertical-nav"
+                      title="Subslide anterior (↑)"
+                      whileHover={{ scale: 1.1, y: -3 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      ⬆️
+                    </motion.button>
+
+                    <motion.button
+                      onClick={nextVertical}
+                      disabled={currentSubSlide === slides[currentSlide].subSlides.length - 1}
+                      className="control-button compact vertical-nav"
+                      title="Siguiente subslide (↓)"
+                      whileHover={{ scale: 1.1, y: 3 }}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      ⬇️
+                    </motion.button>
+                  </>
+                )}
               </motion.div>
             </motion.div>
 
             {!isFullscreen && (
               <div className="presentation-controls minimal">
+                <div className="navigation-help">
+                  <small>⬅️➡️ Navegar entre slides principales • ⬆️⬇️ Navegar entre subslides</small>
+                </div>
                 <div className="minimal-controls">
                   <motion.button
                     onClick={prevSlide}
                     disabled={currentSlide === 0}
-                    className="control-button"
+                    className="control-button horizontal-nav"
+                    title="Slide anterior (←)"
                     whileHover={{ scale: 1.02, x: -3 }}
                     whileTap={{ scale: 0.98 }}
                   >
                     ⬅️ Anterior
                   </motion.button>
-                  <span className="slide-counter">
-                    {currentSlide + 1} / {slides.length}
-                  </span>
+                  <div className="navigation-indicators">
+                    <span className="slide-counter">
+                      Slide {currentSlide + 1}/{slides.length}
+                    </span>
+                    {slides[currentSlide]?.subSlides.length > 1 && (
+                      <span className="subslide-counter">
+                        Subslide {currentSubSlide + 1}/{slides[currentSlide].subSlides.length}
+                      </span>
+                    )}
+                  </div>
                   <motion.button
                     onClick={nextSlide}
                     disabled={currentSlide === slides.length - 1}
-                    className="control-button"
+                    className="control-button horizontal-nav"
+                    title="Siguiente slide (→)"
                     whileHover={{ scale: 1.02, x: 3 }}
                     whileTap={{ scale: 0.98 }}
                   >
                     Siguiente ➡️
                   </motion.button>
+
+                  {slides[currentSlide]?.subSlides.length > 1 && (
+                    <div className="vertical-navigation">
+                      <motion.button
+                        onClick={prevVertical}
+                        disabled={currentSubSlide === 0}
+                        className="control-button vertical-nav"
+                        title="Subslide anterior (↑)"
+                        whileHover={{ scale: 1.02, y: -2 }}
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        ⬆️ Sub anterior
+                      </motion.button>
+                      <motion.button
+                        onClick={nextVertical}
+                        disabled={currentSubSlide === slides[currentSlide]?.subSlides.length - 1}
+                        className="control-button vertical-nav"
+                        title="Siguiente subslide (↓)"
+                        whileHover={{ scale: 1.02, y: 2 }}
+                        whileTap={{ scale: 0.98 }}
+                      >
+                        Sub siguiente ⬇️
+                      </motion.button>
+                    </div>
+                  )}
 
                   <motion.button
                     onClick={toggleFullscreen}
@@ -392,32 +570,12 @@ function App() {
                       initial={{ y: 20, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
                       transition={{ delay: 0.15, duration: 0.3 }}
-                      dangerouslySetInnerHTML={renderSlide(slides[currentSlide].content)}
+                      dangerouslySetInnerHTML={renderSlide(slides[currentSlide].subSlides[currentSubSlide])}
                     />
                   )}
                 </motion.div>
               </AnimatePresence>
             </div>
-
-            <motion.button
-              className="reset-button"
-              onClick={() => {
-                setMarkdownContent('')
-                setSlides([])
-                setCurrentSlide(0)
-                setIsDarkMode(false)
-                if (isFullscreen) {
-                  toggleFullscreen()
-                }
-                if (fileInputRef.current) {
-                  fileInputRef.current.value = ''
-                }
-              }}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              🔄 Cargar nuevo archivo
-            </motion.button>
           </div>
         )}
       </main>
