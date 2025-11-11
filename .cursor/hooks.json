@@ -1,0 +1,9 @@
+{
+    "version": 1,
+    "hooks": {
+      "beforeShellExecution": [{ "command": "./script.sh" }],
+      "afterShellExecution": [{ "command": "./script.sh" }],
+      "afterMCPExecution": [{ "command": "./script.sh" }],
+      "afterFileEdit": [{ "command": "powershell -ExecutionPolicy Bypass -File ./.cursor/rules/format.sh" }]
+    }
+  }

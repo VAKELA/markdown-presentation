@@ -40,13 +40,48 @@ Referencia para seleccionar agentes: [https://docs.cursor.com/guides/selecting-m
 
 ## Modos
 
-## Inline editing
+Cursor ofrece diferentes modos de edición que se adaptan a tu flujo de trabajo:
 
-## Planning
+- **Modo edición normal**: Edición tradicional de código con todas las funciones IDE estándar
+- **Modo agente**: Permite que la IA realice cambios directos en el código basado en instrucciones
+- **Modo composición**: Para escritura y edición de texto más creativa
+- **Modo revisión**: Para analizar y mejorar código existente
 
-## Hooks
+### Inline editing
 
-## MCP
+La edición inline permite modificar código directamente en el contexto donde se encuentra:
+
+- **Edición rápida**: Cambios menores sin abrir archivos completos
+- **Sugerencias contextuales**: Recomendaciones basadas en el código circundante
+- **Aplicación inmediata**: Los cambios se reflejan al instante
+- **Deshacer fácil**: Ctrl+Z funciona normalmente
+
+### Planning
+
+El modo planning ayuda a estructurar tareas complejas antes de implementarlas:
+
+- **Desglose de tareas**: Divide proyectos grandes en pasos manejables
+- **Estimación automática**: Sugerencias de tiempo y complejidad
+- **Dependencias**: Identifica relaciones entre tareas
+- **Seguimiento de progreso**: Marca completado de subtareas
+
+### Hooks
+
+Los hooks son atajos inteligentes que automatizan acciones comunes:
+
+- **Hooks de commit**: Generan mensajes descriptivos automáticamente
+- **Hooks de testing**: Ejecutan pruebas relevantes al guardar
+- **Hooks de linting**: Corrigen estilo de código automáticamente
+- **Hooks personalizados**: Crea tus propios automatismos
+
+### MCP (Model Context Protocol)
+
+MCP permite a Cursor conectarse con herramientas y servicios externos:
+
+- **Integración con APIs**: Conecta con servicios web y bases de datos
+- **Herramientas de desarrollo**: Docker, terminales, gestores de paquetes
+- **Servicios de comunicación**: Slack, Discord, email
+- **Almacenamiento externo**: Bases de datos, sistemas de archivos remotos
 
 ## Reglas de cursor.
 
@@ -88,9 +123,30 @@ Las reglas personales van vinculadas a tu propio IDE y persisten entre proyectos
 
 ## Comandos
 
-## codebase indexing
+Cursor incluye una variedad de comandos para mejorar la productividad:
 
-## Context symbols
+- **Comandos de edición**: Atajos para manipulación de código avanzada
+- **Comandos de navegación**: Saltos rápidos entre archivos y símbolos
+- **Comandos de refactorización**: Cambios estructurales asistidos por IA
+- **Comandos personalizados**: Crea tus propios comandos con JavaScript
+
+### Codebase indexing
+
+El indexado del codebase permite a Cursor entender mejor tu proyecto:
+
+- **Indexación automática**: Analiza archivos al abrir el proyecto
+- **Búsqueda semántica**: Encuentra código por significado, no solo texto
+- **Mapa de dependencias**: Visualiza cómo se conectan los módulos
+- **Actualización incremental**: Reindexa solo cambios sin reconstruir todo
+
+### Context symbols
+
+Los símbolos de contexto ayudan a proporcionar información relevante a la IA:
+
+- **Símbolos locales**: Variables y funciones en el archivo actual
+- **Símbolos globales**: Clases, módulos y exportaciones del proyecto
+- **Símbolos relacionados**: Código que interactúa con el actual
+- **Jerarquía de símbolos**: Árbol de dependencias y herencias
 
 ## Limitaciones
 
