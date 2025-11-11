@@ -15,19 +15,68 @@ function App() {
   const fileInputRef = useRef(null)
   const appRef = useRef(null)
 
-  const handleFileUpload = (event) => {
-    const file = event.target.files[0]
-    if (file && (file.type === 'text/markdown' || file.name.endsWith('.md'))) {
-      setIsLoading(true)
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        const content = e.target.result
-        setMarkdownContent(content)
-        parseMarkdownToSlides(content, '##') // Siempre usar H2 por defecto al cargar
-        setIsLoading(false)
-      }
-      reader.readAsText(file)
+  const handleFileUpload = async (event) => {
+    const files = Array.from(event.target.files)
+    const markdownFile = files.find(file =>
+      file.type === 'text/markdown' || file.name.endsWith('.md')
+    )
+    const imageFiles = files.filter(file => file.type.startsWith('image/'))
+
+    if (!markdownFile) {
+      alert('Por favor selecciona al menos un archivo Markdown (.md)')
+      return
     }
+
+    setIsLoading(true)
+
+    try {
+      // Procesar imágenes a base64
+      const imageMap = {}
+      for (const imageFile of imageFiles) {
+        const base64 = await convertToBase64(imageFile)
+        imageMap[imageFile.name] = base64
+      }
+
+      // Leer y procesar markdown
+      const markdownContent = await readFileAsText(markdownFile)
+
+      // Reemplazar referencias de imágenes con URLs de datos
+      let processedContent = markdownContent
+      Object.entries(imageMap).forEach(([filename, base64]) => {
+        // Reemplazar tanto referencias relativas como absolutas por nombre de archivo
+        const regex1 = new RegExp(`!\\[[^\\]]*\\]\\([^)]*${filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g')
+        const regex2 = new RegExp(`!\\[[^\\]]*\\]\\(${filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g')
+
+        processedContent = processedContent.replace(regex1, `![${filename}](${base64})`)
+        processedContent = processedContent.replace(regex2, `![${filename}](${base64})`)
+      })
+
+      setMarkdownContent(processedContent)
+      parseMarkdownToSlides(processedContent, '##')
+    } catch (error) {
+      console.error('Error procesando archivos:', error)
+      alert('Error al procesar los archivos. Inténtalo de nuevo.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const convertToBase64 = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = reject
+      reader.readAsDataURL(file)
+    })
+  }
+
+  const readFileAsText = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = (e) => resolve(e.target.result)
+      reader.onerror = reject
+      reader.readAsText(file)
+    })
   }
 
   const parseMarkdownToSlides = (content, separator = '##') => {
@@ -103,6 +152,38 @@ function App() {
 
   const renderSlide = (slideContent) => {
     return { __html: marked.parse(slideContent) }
+  }
+
+  const renderSlideWithImages = (slideContent) => {
+    const html = marked.parse(slideContent)
+
+    // Crear un elemento temporal para analizar el HTML
+    const tempDiv = document.createElement('div')
+    tempDiv.innerHTML = html
+
+    const images = tempDiv.querySelectorAll('img')
+    const textElements = []
+
+    // Separar imágenes del contenido de texto
+    if (images.length > 0) {
+      // Remover imágenes del contenido original
+      images.forEach(img => img.remove())
+
+      const textContent = tempDiv.innerHTML.trim()
+      const imageElements = Array.from(images)
+
+      return {
+        hasImages: true,
+        textContent: textContent || '<p>Contenido de texto</p>',
+        images: imageElements.map(img => img.outerHTML)
+      }
+    }
+
+    return {
+      hasImages: false,
+      textContent: html,
+      images: []
+    }
   }
 
   const nextSlide = useCallback(() => {
@@ -338,20 +419,21 @@ function App() {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileUpload}
-                accept=".md,text/markdown"
+                accept=".md,text/markdown,image/*"
+                multiple
                 style={{ display: 'none' }}
               />
               <button
                 className="upload-button"
                 onClick={() => fileInputRef.current.click()}
               >
-                📁 Seleccionar archivo Markdown
+                📁 Seleccionar archivos (Markdown + Imágenes)
               </button>
               <p className="upload-text">
-                Elige un archivo .md para convertirlo en presentación
+                Elige un archivo .md y opcionalmente las imágenes que uses en tu presentación
               </p>
               <p className="demo-text">
-                💡 Prueba con <code>demo.md</code> para ver un ejemplo
+                💡 Prueba con <code>guides/guia-cursor.md</code> y <code>guides/images/imagen.png</code>
               </p>
             </div>
           </div>
@@ -382,17 +464,6 @@ function App() {
                   >
                     Slide {currentSlide + 1}/{slides.length}
                   </motion.span>
-                  {slides[currentSlide]?.subSlides.length > 1 && (
-                    <motion.span
-                      className="subslide-counter"
-                      key={`sub-${currentSlide}-${currentSubSlide}`}
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.2, delay: 0.1 }}
-                    >
-                      Sub {currentSubSlide + 1}/{slides[currentSlide].subSlides.length}
-                    </motion.span>
-                  )}
                 </div>
 
                 <motion.button
@@ -468,7 +539,7 @@ function App() {
             {!isFullscreen && (
               <div className="presentation-controls minimal">
                 <div className="navigation-help">
-                  <small>⬅️➡️ Navegar entre slides principales • ⬆️⬇️ Navegar entre subslides</small>
+                  <small>⬅️➡️ Navegar entre slides • ⬆️⬇️ Usar en modo presentación</small>
                 </div>
                 <div className="minimal-controls">
                   <motion.button
@@ -485,11 +556,6 @@ function App() {
                     <span className="slide-counter">
                       Slide {currentSlide + 1}/{slides.length}
                     </span>
-                    {slides[currentSlide]?.subSlides.length > 1 && (
-                      <span className="subslide-counter">
-                        Subslide {currentSubSlide + 1}/{slides[currentSlide].subSlides.length}
-                      </span>
-                    )}
                   </div>
                   <motion.button
                     onClick={nextSlide}
@@ -502,7 +568,7 @@ function App() {
                     Siguiente ➡️
                   </motion.button>
 
-                  {slides[currentSlide]?.subSlides.length > 1 && (
+                  {/* {slides[currentSlide]?.subSlides.length > 1 && (
                     <div className="vertical-navigation">
                       <motion.button
                         onClick={prevVertical}
@@ -525,7 +591,7 @@ function App() {
                         Sub siguiente ⬇️
                       </motion.button>
                     </div>
-                  )}
+                  )} */}
 
                   <motion.button
                     onClick={toggleFullscreen}
@@ -570,11 +636,53 @@ function App() {
                       initial={{ y: 20, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
                       transition={{ delay: 0.15, duration: 0.3 }}
-                      dangerouslySetInnerHTML={renderSlide(slides[currentSlide].subSlides[currentSubSlide])}
-                    />
+                    >
+                      {!isFullscreen ? (
+                        <div dangerouslySetInnerHTML={renderSlide(slides[currentSlide].subSlides.join('\n'))} />
+                      ) : (
+                        (() => {
+                          const slideData = renderSlideWithImages(slides[currentSlide].subSlides[currentSubSlide])
+                          return slideData.hasImages ? (
+                            <div className="slide-content-with-images">
+                              <div
+                                className="slide-text-content"
+                                dangerouslySetInnerHTML={{ __html: slideData.textContent }}
+                              />
+                              <div className="slide-images-content">
+                                {slideData.images.map((imageHtml, index) => (
+                                  <div
+                                    key={index}
+                                    className="slide-image-container"
+                                    dangerouslySetInnerHTML={{ __html: imageHtml }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <div dangerouslySetInnerHTML={{ __html: slideData.textContent }} />
+                          )
+                        })()
+                      )}
+                    </motion.div>
                   )}
                 </motion.div>
               </AnimatePresence>
+
+              {/* Subslide dots indicator - only show in fullscreen when there are multiple subslides */}
+              {isFullscreen && slides[currentSlide]?.subSlides.length > 1 && (
+                <div className="subslide-dots-indicator">
+                  {slides[currentSlide].subSlides.map((_, index) => (
+                    <motion.button
+                      key={index}
+                      className={`subslide-dot ${index === currentSubSlide ? 'active' : ''}`}
+                      onClick={() => setCurrentSubSlide(index)}
+                      whileHover={{ scale: 1.2 }}
+                      whileTap={{ scale: 0.9 }}
+                      transition={{ type: "spring", stiffness: 400, damping: 17 }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
