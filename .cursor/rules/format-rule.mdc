@@ -1,0 +1,101 @@
+---
+name: "Estructura Modular Frontend"
+description: "Regla para mantener la organización modular del código frontend siguiendo principios de arquitectura limpia"
+globs: ["src/**/*.{ts,js,tsx,jsx,html,scss,css}", "src/**/*.md"]
+alwaysApply: false
+---
+
+## Regla de Cursor: Estructura Modular de Frontend
+
+### 📁 **Organización por Capas Principales**
+
+Cada módulo/feature debe organizarse en las siguientes capas:
+
+```
+src/app/{module-name}/
+├── domain/                    # 📦 Lógica de negocio pura
+│   ├── application/          # 🏗️ Casos de uso, fachadas, estado
+│   ├── infrastructure/       # 🔌 Servicios externos (APIs, storage)
+│   ├── interface/            # 🔗 Tipos, interfaces, contratos
+│   └── models/               # 📋 Modelos de dominio
+├── feature/                  # 🎯 Componentes principales de funcionalidad
+├── ui/                       # 🧩 Componentes reutilizables de UI
+├── utils/                    # 🛠️ Utilidades específicas del módulo
+└── {module-name}.routes.ts   # 🛤️ Configuración de rutas
+```
+
+### 🎯 **Principios de Organización**
+
+#### **1. Separación de Responsabilidades**
+
+- **Domain**: Contiene toda la lógica de negocio, independiente de frameworks
+- **Feature**: Componentes que coordinan domain + ui para funcionalidades completas
+- **UI**: Componentes puramente visuales, reutilizables
+- **Shared**: Elementos comunes a múltiples módulos
+
+#### **2. Arquitectura por Feature**
+
+- Cada funcionalidad principal tiene su propio módulo
+- Los módulos son autocontenidos y testeables independientemente
+- Comunicación entre módulos a través de contratos bien definidos
+
+#### **3. Nomenclatura Consistente**
+
+- Archivos: `kebab-case` (ej: `loan-details.component.ts`)
+- Clases/Componentes: `PascalCase` (ej: `LoanDetailsComponent`)
+- Servicios: `CamelCase` + `Service` (ej: `LoanRequestService`)
+- Interfaces: `PascalCase` + sufijo descriptivo (ej: `LoanRequestInterface`)
+
+#### **4. Index Files para Barriles**
+
+Cada carpeta debe tener un `index.ts` que exporte sus elementos públicos:
+
+```typescript
+// domain/models/index.ts
+export * from "./comment.model";
+export * from "./loan-request.model";
+```
+
+#### **5. Agrupación por Tipo de Archivo**
+
+Dentro de cada componente/capa, mantener archivos relacionados juntos:
+
+```
+component-name/
+├── component-name.component.html
+├── component-name.component.scss
+├── component-name.component.ts
+└── component-name.model.ts        # Si es específico del componente
+```
+
+### 🏗️ **Patrones Arquitectónicos**
+
+#### **Domain Layer (Independiente del Framework)**
+
+- **Application**: Fachadas que exponen la funcionalidad del dominio
+- **Infrastructure**: Implementaciones concretas de interfaces
+- **Interface**: Contratos que definen qué hace el sistema (no cómo)
+- **Models**: Representación pura de conceptos de negocio
+
+#### **UI Components**
+
+- Componentes pequeños y enfocados en una responsabilidad
+- Props/Inputs bien tipados
+- Eventos/Outputs claramente definidos
+- Estilos encapsulados
+
+#### **Estado y Gestión**
+
+- Estado centralizado por módulo cuando es necesario
+- Fachadas que abstraen la complejidad del estado
+- Inmutabilidad y patrones reactivos
+
+### 📋 **Beneficios de Esta Estructura**
+
+1. **Mantenibilidad**: Cambios en UI no afectan lógica de negocio
+2. **Testeabilidad**: Cada capa se puede testear independientemente
+3. **Reutilización**: Componentes UI y utilidades compartidas
+4. **Escalabilidad**: Nuevas features siguen el mismo patrón
+5. **Framework Agnostic**: La estructura funciona con Angular, React, Vue, etc.
+
+Esta arquitectura promueve el desarrollo sostenible y escalable, facilitando la evolución del proyecto sin deuda técnica acumulada.
